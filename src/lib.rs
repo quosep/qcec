@@ -66,9 +66,18 @@ impl BasisState {
         if self.bits.iter().skip(u64::BITS as usize).any(|bit| *bit) {
             return None;
         }
-        Some(self.bits.iter().enumerate().fold(0_u64, |value, (index, bit)| {
-            if *bit { value | (1_u64 << index) } else { value }
-        }))
+        Some(
+            self.bits
+                .iter()
+                .enumerate()
+                .fold(0_u64, |value, (index, bit)| {
+                    if *bit {
+                        value | (1_u64 << index)
+                    } else {
+                        value
+                    }
+                }),
+        )
     }
 }
 
@@ -625,7 +634,12 @@ mod tests {
         let left = circuit(65, vec![x(64)]);
         let right = circuit(65, vec![]);
         let result = check_equivalence_sat(&left, &right).unwrap();
-        let EquivalenceStatus::NotEquivalent { input, left_output, right_output } = result.status else {
+        let EquivalenceStatus::NotEquivalent {
+            input,
+            left_output,
+            right_output,
+        } = result.status
+        else {
             panic!("expected a SAT counterexample");
         };
         assert_eq!(input.num_qubits(), 65);
@@ -641,7 +655,9 @@ mod tests {
         let left = circuit(65, vec![]);
         let right = circuit(65, vec![]);
         assert!(matches!(
-            check_equivalence(&left, &right, CheckConfig::default()).unwrap().status,
+            check_equivalence(&left, &right, CheckConfig::default())
+                .unwrap()
+                .status,
             EquivalenceStatus::Inconclusive { .. }
         ));
     }
