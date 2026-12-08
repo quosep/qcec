@@ -115,7 +115,7 @@ pub fn encode_equivalence_miter(
     builder.clauses.push(differences);
     Ok(CnfMiter {
         formula: CnfFormula {
-            variable_count: builder.next_variable - 1,
+            variable_count: (builder.next_variable - 1) as u32,
             clauses: builder.clauses,
         },
         input_variables,
