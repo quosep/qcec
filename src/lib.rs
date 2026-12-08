@@ -65,6 +65,14 @@ pub fn check_equivalence_sat(
     left: &Circuit,
     right: &Circuit,
 ) -> Result<EquivalenceResult, CheckError> {
+    left.validate()?;
+    right.validate()?;
+    if left.num_qubits != right.num_qubits {
+        return Err(CheckError::QubitCountMismatch {
+            left: left.num_qubits,
+            right: right.num_qubits,
+        });
+    }
     if left.num_qubits >= u64::BITS {
         return Ok(EquivalenceResult::inconclusive(
             "SAT counterexample reporting currently supports at most 63 qubits",
@@ -417,6 +425,52 @@ mod tests {
             check_equivalence(&left, &right, CheckConfig::default()),
             Err(CheckError::QubitCountMismatch { .. })
         ));
+    }
+
+    #[test]
+    fn sat_backend_proves_swap_decomposition() {
+        let left = circuit(
+            2,
+            vec![
+                controlled_x(0, true, 1),
+                controlled_x(1, true, 0),
+                controlled_x(0, true, 1),
+            ],
+        );
+        let right = circuit(
+            2,
+            vec![Operation::Gate(GateOperation::new(Gate::Swap, vec![0, 1]))],
+        );
+        let result = check_equivalence_sat(&left, &right).unwrap();
+        assert_eq!(result.status, EquivalenceStatus::Equivalent);
+    }
+
+    #[test]
+    fn sat_backend_returns_a_valid_counterexample() {
+        let left = circuit(1, vec![x(0)]);
+        let right = circuit(1, vec![]);
+        let result = check_equivalence_sat(&left, &right).unwrap();
+        let EquivalenceStatus::NotEquivalent {
+            input,
+            left_output,
+            right_output,
+        } = result.status
+        else {
+            panic!("expected a SAT counterexample");
+        };
+        assert_ne!(evaluate(&left, input), evaluate(&right, input));
+        assert_eq!(left_output, evaluate(&left, input));
+        assert_eq!(right_output, evaluate(&right, input));
+    }
+
+    #[test]
+    fn sat_backend_respects_negative_controls() {
+        let left = circuit(2, vec![controlled_x(0, false, 1)]);
+        let right = circuit(2, vec![x(0), controlled_x(0, true, 1), x(0)]);
+        assert_eq!(
+            check_equivalence_sat(&left, &right).unwrap().status,
+            EquivalenceStatus::Equivalent
+        );
     }
 
     #[test]
