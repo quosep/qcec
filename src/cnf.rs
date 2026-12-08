@@ -69,7 +69,7 @@ pub fn solve_equivalence_miter(miter: &CnfMiter) -> Result<Option<Vec<bool>>, St
     let input = miter
         .input_variables
         .iter()
-        .map(|variable| model.contains(&Lit::from_dimacs(*variable)))
+        .map(|variable| model.contains(&Lit::from_dimacs(*variable as isize)))
         .collect();
     Ok(Some(input))
 }
