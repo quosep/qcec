@@ -474,6 +474,68 @@ mod tests {
     }
 
     #[test]
+    fn sat_backend_matches_exhaustive_backend_across_small_circuit_pairs() {
+        let circuits = vec![
+            circuit(3, vec![]),
+            circuit(3, vec![x(0)]),
+            circuit(3, vec![x(1)]),
+            circuit(3, vec![controlled_x(0, true, 2)]),
+            circuit(3, vec![controlled_x(0, false, 2)]),
+            circuit(3, vec![controlled_x(1, true, 0), controlled_x(0, true, 1)]),
+            circuit(
+                3,
+                vec![Operation::Gate(GateOperation::new(Gate::Swap, vec![0, 2]))],
+            ),
+            circuit(
+                3,
+                vec![
+                    controlled_x(0, true, 1),
+                    controlled_x(1, true, 2),
+                    controlled_x(0, true, 1),
+                ],
+            ),
+            circuit(
+                3,
+                vec![
+                    Operation::Gate(GateOperation::new(Gate::Swap, vec![0, 1])),
+                    controlled_x(2, false, 0),
+                    Operation::Gate(GateOperation::new(Gate::Swap, vec![1, 2])),
+                ],
+            ),
+        ];
+
+        for (left_index, left) in circuits.iter().enumerate() {
+            for (right_index, right) in circuits.iter().enumerate() {
+                let exhaustive =
+                    check_equivalence(left, right, CheckConfig::default()).unwrap();
+                let sat = check_equivalence_sat(left, right).unwrap();
+
+                match (&exhaustive.status, &sat.status) {
+                    (EquivalenceStatus::Equivalent, EquivalenceStatus::Equivalent) => {}
+                    (
+                        EquivalenceStatus::NotEquivalent { .. },
+                        EquivalenceStatus::NotEquivalent {
+                            input,
+                            left_output,
+                            right_output,
+                        },
+                    ) => {
+                        assert_ne!(
+                            left_output, right_output,
+                            "SAT counterexample outputs must differ for pair ({left_index}, {right_index})"
+                        );
+                        assert_eq!(*left_output, evaluate(left, *input));
+                        assert_eq!(*right_output, evaluate(right, *input));
+                    }
+                    (expected, actual) => panic!(
+                        "backend disagreement for pair ({left_index}, {right_index}): exhaustive={expected:?}, SAT={actual:?}"
+                    ),
+                }
+            }
+        }
+    }
+
+    #[test]
     fn barriers_do_not_change_basis_permutation() {
         let left = circuit(
             2,
