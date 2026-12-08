@@ -4,7 +4,7 @@ Independent equivalence checking for Quosep circuits.
 
 ## Current scope
 
-The initial backend performs bounded exhaustive evaluation of computational-basis inputs. It checks the reversible-permutation subset of QCI 0.4.0:
+The library currently provides two backends over the reversible-permutation subset of QCI 0.4.0:\n\n- `check_equivalence`: bounded exhaustive evaluation of computational-basis inputs.\n- `check_equivalence_sat`: CNF output-difference miter solved with Varisat. SAT returns a counterexample; UNSAT proves equivalence within the supported gate semantics.\n\nBoth backends support:
 
 - `I`
 - `X`, including positive, negative, and multiple controls
@@ -13,12 +13,12 @@ The initial backend performs bounded exhaustive evaluation of computational-basi
 
 Parameterized gates, phase gates, general quantum gates, measurement, reset, and dynamic classical control are reported as **inconclusive**. They are never silently dropped.
 
-This implementation is an exact exhaustive checker within its configured input-assignment limit. It is **not yet a SAT-based CEC implementation**. The public result model is intended to support a future SAT backend.
+The SAT encoder is independent of QOpt and models controlled-X and controlled-SWAP using Boolean constraints. It checks equality of all output bits for the same input; it does not model phases or general quantum amplitudes. The exhaustive backend remains useful as a small-instance reference implementation. SAT counterexample reporting currently uses the public `u64` result representation and is limited to 63 qubits.
 
 ## Example
 
 ```rust
-use quosep_qcec::{check_equivalence, CheckConfig, EquivalenceStatus};
+use quosep_qcec::{check_equivalence_sat, EquivalenceStatus};
 use quosep_qci::{Circuit, Gate, GateOperation, Operation};
 
 let mut before = Circuit::new(1);
@@ -26,7 +26,7 @@ before.operations.push(Operation::Gate(GateOperation::new(Gate::X, vec![0])));
 before.operations.push(Operation::Gate(GateOperation::new(Gate::X, vec![0])));
 
 let after = Circuit::new(1);
-let result = check_equivalence(&before, &after, CheckConfig::default())?;
+let result = check_equivalence_sat(&before, &after)?;
 assert_eq!(result.status, EquivalenceStatus::Equivalent);
 # Ok::<(), Box<dyn std::error::Error>>(())
 ```
@@ -35,7 +35,7 @@ assert_eq!(result.status, EquivalenceStatus::Equivalent);
 
 - `Equivalent`: every input assignment was checked and outputs matched.
 - `NotEquivalent`: a concrete counterexample input and both outputs are returned.
-- `Inconclusive`: the operation subset or configured exhaustive limit prevented a decision.
+- `Inconclusive`: the operation subset, solver, or configured exhaustive limit prevented a decision.
 - `CheckError`: malformed QCI input or incompatible circuit widths prevented a check.
 
 A result is only `Equivalent` after the complete input space has been enumerated.
