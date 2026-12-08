@@ -1,8 +1,8 @@
 //! Independent equivalence checking for the reversible subset of QCI circuits.
 //!
-//! The initial backend is bounded exhaustive evaluation. It is deliberately
-//! not described as SAT-based CEC; a SAT backend can be added behind the same
-//! public result model without changing callers.
+//! Provides bounded exhaustive evaluation and a SAT-based CNF miter backend.
+
+pub mod cnf;
 
 use quosep_qci::{Circuit, Gate, Operation};
 use thiserror::Error;
