@@ -16,7 +16,9 @@ pub struct CheckConfig {
 
 impl Default for CheckConfig {
     fn default() -> Self {
-        Self { max_assignments: 1 << 16 }
+        Self {
+            max_assignments: 1 << 16,
+        }
     }
 }
 
@@ -26,7 +28,11 @@ pub enum EquivalenceStatus {
     /// Every computational-basis input was checked and produced equal outputs.
     Equivalent,
     /// A concrete input was found for which the outputs differ.
-    NotEquivalent { input: u64, left_output: u64, right_output: u64 },
+    NotEquivalent {
+        input: u64,
+        left_output: u64,
+        right_output: u64,
+    },
     /// The selected backend could not decide the question.
     Inconclusive { reason: String },
 }
@@ -41,7 +47,9 @@ pub struct EquivalenceResult {
 impl EquivalenceResult {
     fn inconclusive(reason: impl Into<String>) -> Self {
         Self {
-            status: EquivalenceStatus::Inconclusive { reason: reason.into() },
+            status: EquivalenceStatus::Inconclusive {
+                reason: reason.into(),
+            },
             checked_assignments: 0,
         }
     }
@@ -164,9 +172,10 @@ fn evaluate(circuit: &Circuit, input: u64) -> u64 {
         match operation {
             Operation::Barrier { .. } => {}
             Operation::Gate(gate) => {
-                let enabled = gate.controls.iter().all(|control| {
-                    ((state >> control.qubit) & 1) == u64::from(control.value)
-                });
+                let enabled = gate
+                    .controls
+                    .iter()
+                    .all(|control| ((state >> control.qubit) & 1) == u64::from(control.value));
                 if !enabled {
                     continue;
                 }
@@ -207,7 +216,10 @@ mod tests {
 
     fn controlled_x(control: u32, value: bool, target: u32) -> Operation {
         let mut gate = GateOperation::new(Gate::X, vec![target]);
-        gate.controls.push(Control { qubit: control, value });
+        gate.controls.push(Control {
+            qubit: control,
+            value,
+        });
         Operation::Gate(gate)
     }
 
@@ -246,7 +258,10 @@ mod tests {
                 controlled_x(0, true, 1),
             ],
         );
-        let right = circuit(2, vec![Operation::Gate(GateOperation::new(Gate::Swap, vec![0, 1]))]);
+        let right = circuit(
+            2,
+            vec![Operation::Gate(GateOperation::new(Gate::Swap, vec![0, 1]))],
+        );
         let result = check_equivalence(&left, &right, CheckConfig::default()).unwrap();
         assert_eq!(result.status, EquivalenceStatus::Equivalent);
     }
@@ -277,27 +292,41 @@ mod tests {
 
     #[test]
     fn unsupported_quantum_gates_are_inconclusive() {
-        let left = circuit(1, vec![Operation::Gate(GateOperation::new(Gate::H, vec![0]))]);
+        let left = circuit(
+            1,
+            vec![Operation::Gate(GateOperation::new(Gate::H, vec![0]))],
+        );
         let right = circuit(1, vec![]);
         let result = check_equivalence(&left, &right, CheckConfig::default()).unwrap();
-        assert!(matches!(result.status, EquivalenceStatus::Inconclusive { .. }));
+        assert!(matches!(
+            result.status,
+            EquivalenceStatus::Inconclusive { .. }
+        ));
     }
 
     #[test]
     fn measurement_and_dynamic_control_are_not_silently_ignored() {
         let mut measured = circuit(
             1,
-            vec![Operation::Measure { qubit: 0, target: 0, op_id: None }],
+            vec![Operation::Measure {
+                qubit: 0,
+                target: 0,
+                op_id: None,
+            }],
         );
         measured.num_clbits = 1;
         let empty = circuit(1, vec![]);
         assert!(matches!(
-            check_equivalence(&measured, &empty, CheckConfig::default()).unwrap().status,
+            check_equivalence(&measured, &empty, CheckConfig::default())
+                .unwrap()
+                .status,
             EquivalenceStatus::Inconclusive { .. }
         ));
 
         let mut dynamic = circuit(1, vec![]);
-        dynamic.required_features.push("dynamic.classical_if".into());
+        dynamic
+            .required_features
+            .push("dynamic.classical_if".into());
         let block = dynamic.add_block(vec![x(0)]);
         dynamic.operations.push(Operation::IfElse {
             condition: ClassicalExpression::literal(true),
@@ -306,7 +335,9 @@ mod tests {
             op_id: None,
         });
         assert!(matches!(
-            check_equivalence(&dynamic, &empty, CheckConfig::default()).unwrap().status,
+            check_equivalence(&dynamic, &empty, CheckConfig::default())
+                .unwrap()
+                .status,
             EquivalenceStatus::Inconclusive { .. }
         ));
     }
@@ -315,11 +346,7 @@ mod tests {
     fn assignment_limit_is_reported_as_inconclusive() {
         let left = circuit(4, vec![]);
         let right = circuit(4, vec![]);
-        let result = check_equivalence(
-            &left,
-            &right,
-            CheckConfig { max_assignments: 8 },
-        ).unwrap();
+        let result = check_equivalence(&left, &right, CheckConfig { max_assignments: 8 }).unwrap();
         assert!(matches!(result.status, EquivalenceStatus::Inconclusive { .. }));
         assert_eq!(result.checked_assignments, 0);
     }
@@ -339,13 +366,18 @@ mod tests {
         let left = circuit(
             2,
             vec![
-                Operation::Barrier { qubits: vec![0, 1], op_id: None },
+                Operation::Barrier {
+                    qubits: vec![0, 1],
+                    op_id: None,
+                },
                 x(0),
             ],
         );
         let right = circuit(2, vec![x(0)]);
         assert_eq!(
-            check_equivalence(&left, &right, CheckConfig::default()).unwrap().status,
+            check_equivalence(&left, &right, CheckConfig::default())
+                .unwrap()
+                .status,
             EquivalenceStatus::Equivalent
         );
     }
