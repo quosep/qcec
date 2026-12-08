@@ -8,3 +8,4 @@ license = "Apache-2.0"
 [dependencies]
 quosep-qci = { git = "https://github.com/quosep/qci", rev = "8a0b728f2c209e9c887195cce596e8c792ca5b8e" }
 thiserror = "2"
+varisat = "=0.2.2"
