@@ -4,7 +4,12 @@ Independent equivalence checking for Quosep circuits.
 
 ## Current scope
 
-The library currently provides two backends over the reversible-permutation subset of QCI 0.4.0:\n\n- `check_equivalence`: bounded exhaustive evaluation of computational-basis inputs.\n- `check_equivalence_sat`: CNF output-difference miter solved with Varisat. SAT returns a counterexample; UNSAT proves equivalence within the supported gate semantics.\n\nBoth backends support:
+The library currently provides two backends over the reversible-permutation subset of QCI 0.4.0:
+
+- `check_equivalence`: bounded exhaustive evaluation of computational-basis inputs.
+- `check_equivalence_sat`: CNF output-difference miter solved with Varisat. SAT returns a counterexample; UNSAT proves equivalence within the supported gate semantics.
+
+Both backends support:
 
 - `I`
 - `X`, including positive, negative, and multiple controls
