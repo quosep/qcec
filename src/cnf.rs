@@ -2,6 +2,7 @@
 
 use quosep_qci::{Circuit, Gate, Operation};
 use thiserror::Error;
+use varisat::{lit::Lit, solver::Solver};
 
 /// A DIMACS-style CNF formula. Literals are signed, one-based variable IDs.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -33,6 +34,44 @@ pub enum CnfError {
     OperationBlocks,
     #[error("circuit width exceeds the supported variable-index range")]
     TooManyVariables,
+}
+
+/// Solve a previously encoded miter.
+///
+/// Returns the input assignment when the miter is satisfiable (the circuits
+/// differ), or `None` when it is unsatisfiable (the circuits are equivalent
+/// within this encoder's supported semantics).
+pub fn solve_equivalence_miter(miter: &CnfMiter) -> Result<Option<Vec<bool>>, String> {
+    let mut dimacs = format!(
+        "p cnf {} {}\n",
+        miter.formula.variable_count,
+        miter.formula.clauses.len()
+    );
+    for clause in &miter.formula.clauses {
+        for literal in clause {
+            dimacs.push_str(&format!("{literal} "));
+        }
+        dimacs.push_str("0\n");
+    }
+
+    let mut solver = Solver::new();
+    solver
+        .add_dimacs_cnf(dimacs.as_bytes())
+        .map_err(|error| error.to_string())?;
+    let satisfiable = solver.solve().map_err(|error| error.to_string())?;
+    if !satisfiable {
+        return Ok(None);
+    }
+
+    let model = solver
+        .model()
+        .ok_or_else(|| "SAT solver returned SAT without a model".to_string())?;
+    let input = miter
+        .input_variables
+        .iter()
+        .map(|variable| model.contains(&Lit::from_dimacs(*variable)))
+        .collect();
+    Ok(Some(input))
 }
 
 /// Encode two circuits with shared inputs and an output-difference miter.
