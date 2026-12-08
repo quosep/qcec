@@ -297,6 +297,21 @@ mod tests {
     }
 
     #[test]
+    fn sat_solver_proves_identical_circuits_equivalent() {
+        let circuit = circuit(2, vec![x(0), cx(0, 1)]);
+        let miter = encode_equivalence_miter(&circuit, &circuit).unwrap();
+        assert_eq!(solve_equivalence_miter(&miter).unwrap(), None);
+    }
+
+    #[test]
+    fn sat_solver_finds_a_counterexample() {
+        let left = circuit(1, vec![x(0)]);
+        let right = circuit(1, vec![]);
+        let miter = encode_equivalence_miter(&left, &right).unwrap();
+        assert_eq!(solve_equivalence_miter(&miter).unwrap(), Some(vec![false]));
+    }
+
+    #[test]
     fn phase_gates_are_rejected() {
         let left = circuit(1, vec![Operation::Gate(GateOperation::new(Gate::Z, vec![0]))]);
         let right = circuit(1, vec![]);
