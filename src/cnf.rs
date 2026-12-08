@@ -245,7 +245,7 @@ mod tests {
         assert_eq!(miter.input_variables.len(), 2);
         assert_eq!(miter.left_output_variables.len(), 2);
         assert_eq!(miter.left_output_variables, miter.right_output_variables);
-        assert!(miter.formula.clauses.iter().any(Vec::is_empty));
+        assert!(!miter.formula.clauses.last().unwrap().is_empty());
     }
 
     #[test]
