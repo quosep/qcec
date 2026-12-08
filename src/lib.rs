@@ -609,8 +609,8 @@ mod tests {
                         },
                     ) => {
                         assert_ne!(left_output, right_output);
-                        assert_eq!(*left_output, evaluate(left, *input));
-                        assert_eq!(*right_output, evaluate(right, *input));
+                        assert_eq!(left_output, &evaluate(left, input));
+                        assert_eq!(right_output, &evaluate(right, input));
                     }
                     (expected, actual) => panic!(
                         "backend disagreement for generated pair ({left_index}, {right_index}): exhaustive={expected:?}, SAT={actual:?}"
@@ -618,6 +618,39 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn sat_backend_reports_counterexamples_wider_than_u64() {
+        let left = circuit(65, vec![x(64)]);
+        let right = circuit(65, vec![]);
+        let result = check_equivalence_sat(&left, &right).unwrap();
+        let EquivalenceStatus::NotEquivalent { input, left_output, right_output } = result.status else {
+            panic!("expected a SAT counterexample");
+        };
+        assert_eq!(input.num_qubits(), 65);
+        assert_eq!(left_output.num_qubits(), 65);
+        assert_eq!(right_output.num_qubits(), 65);
+        assert_eq!(left_output.get(64), Some(true));
+        assert_eq!(right_output.get(64), Some(false));
+        assert_eq!(left_output.to_u64(), None);
+    }
+
+    #[test]
+    fn exhaustive_backend_reports_large_width_as_inconclusive() {
+        let left = circuit(65, vec![]);
+        let right = circuit(65, vec![]);
+        assert!(matches!(
+            check_equivalence(&left, &right, CheckConfig::default()).unwrap().status,
+            EquivalenceStatus::Inconclusive { .. }
+        ));
+    }
+
+    #[test]
+    fn basis_state_integer_conversion_preserves_qubit_order() {
+        let state = BasisState::from_bits(vec![true, false, true]);
+        assert_eq!(state.to_u64(), Some(5));
+        assert_eq!(BasisState::from_u64(5, 3), state);
     }
 
     #[test]
