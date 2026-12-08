@@ -506,8 +506,7 @@ mod tests {
 
         for (left_index, left) in circuits.iter().enumerate() {
             for (right_index, right) in circuits.iter().enumerate() {
-                let exhaustive =
-                    check_equivalence(left, right, CheckConfig::default()).unwrap();
+                let exhaustive = check_equivalence(left, right, CheckConfig::default()).unwrap();
                 let sat = check_equivalence_sat(left, right).unwrap();
 
                 match (&exhaustive.status, &sat.status) {
