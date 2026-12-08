@@ -347,7 +347,10 @@ mod tests {
         let left = circuit(4, vec![]);
         let right = circuit(4, vec![]);
         let result = check_equivalence(&left, &right, CheckConfig { max_assignments: 8 }).unwrap();
-        assert!(matches!(result.status, EquivalenceStatus::Inconclusive { .. }));
+        assert!(matches!(
+            result.status,
+            EquivalenceStatus::Inconclusive { .. }
+        ));
         assert_eq!(result.checked_assignments, 0);
     }
 
