@@ -22,6 +22,56 @@ impl Default for CheckConfig {
     }
 }
 
+/// A computational-basis state with one Boolean value per qubit.
+///
+/// Bits are stored in qubit-index order: bits[0] is qubit 0 (the LSB
+/// when converted to an integer).
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub struct BasisState {
+    bits: Vec<bool>,
+}
+
+impl BasisState {
+    /// Create a basis state from qubit-index-ordered bits.
+    pub fn from_bits(bits: Vec<bool>) -> Self {
+        Self { bits }
+    }
+
+    /// Create a state from the low num_qubits bits of an integer.
+    pub fn from_u64(value: u64, num_qubits: u32) -> Self {
+        Self {
+            bits: (0..num_qubits)
+                .map(|qubit| qubit < u64::BITS && ((value >> qubit) & 1) != 0)
+                .collect(),
+        }
+    }
+
+    /// Return the number of qubits represented by this state.
+    pub fn num_qubits(&self) -> usize {
+        self.bits.len()
+    }
+
+    /// Read the value of a qubit, or None when the index is out of range.
+    pub fn get(&self, qubit: usize) -> Option<bool> {
+        self.bits.get(qubit).copied()
+    }
+
+    /// Borrow the qubit-index-ordered bit values.
+    pub fn as_bits(&self) -> &[bool] {
+        &self.bits
+    }
+
+    /// Convert to u64 when all set bits fit in its representation.
+    pub fn to_u64(&self) -> Option<u64> {
+        if self.bits.iter().skip(u64::BITS as usize).any(|bit| *bit) {
+            return None;
+        }
+        Some(self.bits.iter().enumerate().fold(0_u64, |value, (index, bit)| {
+            if *bit { value | (1_u64 << index) } else { value }
+        }))
+    }
+}
+
 /// Outcome of an equivalence check.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum EquivalenceStatus {
@@ -29,9 +79,9 @@ pub enum EquivalenceStatus {
     Equivalent,
     /// A concrete input was found for which the outputs differ.
     NotEquivalent {
-        input: u64,
-        left_output: u64,
-        right_output: u64,
+        input: BasisState,
+        left_output: BasisState,
+        right_output: BasisState,
     },
     /// The selected backend could not decide the question.
     Inconclusive { reason: String },
@@ -59,8 +109,8 @@ impl EquivalenceResult {
 ///
 /// SAT produces a concrete counterexample. UNSAT proves equivalence for the
 /// supported reversible-permutation subset. Unsupported operations are
-/// reported as inconclusive. The current result type stores counterexamples
-/// in a `u64`, so circuits wider than 63 qubits are not yet reported here.
+/// reported as inconclusive when the CNF variable-index range is exceeded.
+/// Counterexamples use arbitrary-width BasisState values.
 pub fn check_equivalence_sat(
     left: &Circuit,
     right: &Circuit,
@@ -73,12 +123,6 @@ pub fn check_equivalence_sat(
             right: right.num_qubits,
         });
     }
-    if left.num_qubits >= u64::BITS {
-        return Ok(EquivalenceResult::inconclusive(
-            "SAT counterexample reporting currently supports at most 63 qubits",
-        ));
-    }
-
     let miter = match cnf::encode_equivalence_miter(left, right) {
         Ok(miter) => miter,
         Err(cnf::CnfError::InvalidCircuit(error)) => {
@@ -96,18 +140,12 @@ pub fn check_equivalence_sat(
             checked_assignments: 0,
         }),
         Ok(Some(bits)) => {
-            let input = bits.iter().enumerate().fold(0_u64, |state, (index, bit)| {
-                if *bit {
-                    state | (1_u64 << index)
-                } else {
-                    state
-                }
-            });
+            let input = BasisState::from_bits(bits);
             Ok(EquivalenceResult {
                 status: EquivalenceStatus::NotEquivalent {
+                    left_output: evaluate(left, &input),
+                    right_output: evaluate(right, &input),
                     input,
-                    left_output: evaluate(left, input),
-                    right_output: evaluate(right, input),
                 },
                 checked_assignments: 0,
             })
@@ -158,7 +196,7 @@ pub fn check_equivalence(
     let qubits = left.num_qubits;
     if qubits >= u64::BITS {
         return Ok(EquivalenceResult::inconclusive(format!(
-            "{qubits} qubits exceed the u64 state representation limit"
+            "exhaustive enumeration of {qubits} qubits exceeds the u64 assignment counter"
         )));
     }
 
@@ -171,12 +209,13 @@ pub fn check_equivalence(
     }
 
     for input in 0..assignments {
-        let left_output = evaluate(left, input);
-        let right_output = evaluate(right, input);
+        let input_state = BasisState::from_u64(input, qubits);
+        let left_output = evaluate(left, &input_state);
+        let right_output = evaluate(right, &input_state);
         if left_output != right_output {
             return Ok(EquivalenceResult {
                 status: EquivalenceStatus::NotEquivalent {
-                    input,
+                    input: input_state,
                     left_output,
                     right_output,
                 },
@@ -229,8 +268,8 @@ fn unsupported_reason(circuit: &Circuit) -> Option<String> {
     None
 }
 
-fn evaluate(circuit: &Circuit, input: u64) -> u64 {
-    let mut state = input;
+fn evaluate(circuit: &Circuit, input: &BasisState) -> BasisState {
+    let mut state = input.bits.clone();
     for operation in &circuit.operations {
         match operation {
             Operation::Barrier { .. } => {}
@@ -238,20 +277,21 @@ fn evaluate(circuit: &Circuit, input: u64) -> u64 {
                 let enabled = gate
                     .controls
                     .iter()
-                    .all(|control| ((state >> control.qubit) & 1) == u64::from(control.value));
+                    .all(|control| state[control.qubit as usize] == control.value);
                 if !enabled {
                     continue;
                 }
 
                 match gate.gate {
                     Gate::I => {}
-                    Gate::X => state ^= 1_u64 << gate.targets[0],
+                    Gate::X => {
+                        let target = gate.targets[0] as usize;
+                        state[target] = !state[target];
+                    }
                     Gate::Swap => {
-                        let left = 1_u64 << gate.targets[0];
-                        let right = 1_u64 << gate.targets[1];
-                        if (state & left == 0) != (state & right == 0) {
-                            state ^= left | right;
-                        }
+                        let left = gate.targets[0] as usize;
+                        let right = gate.targets[1] as usize;
+                        state.swap(left, right);
                     }
                     _ => unreachable!("unsupported gates are rejected before evaluation"),
                 }
@@ -259,7 +299,7 @@ fn evaluate(circuit: &Circuit, input: u64) -> u64 {
             _ => unreachable!("unsupported operations are rejected before evaluation"),
         }
     }
-    state
+    BasisState::from_bits(state)
 }
 
 #[cfg(test)]
@@ -337,9 +377,9 @@ mod tests {
         assert_eq!(
             result.status,
             EquivalenceStatus::NotEquivalent {
-                input: 0,
-                left_output: 1,
-                right_output: 0,
+                input: BasisState::from_u64(0, 1),
+                left_output: BasisState::from_u64(1, 1),
+                right_output: BasisState::from_u64(0, 1),
             }
         );
         assert_eq!(result.checked_assignments, 1);
@@ -458,9 +498,9 @@ mod tests {
         else {
             panic!("expected a SAT counterexample");
         };
-        assert_ne!(evaluate(&left, input), evaluate(&right, input));
-        assert_eq!(left_output, evaluate(&left, input));
-        assert_eq!(right_output, evaluate(&right, input));
+        assert_ne!(left_output, right_output);
+        assert_eq!(left_output, evaluate(&left, &input));
+        assert_eq!(right_output, evaluate(&right, &input));
     }
 
     #[test]
@@ -523,8 +563,8 @@ mod tests {
                             left_output, right_output,
                             "SAT counterexample outputs must differ for pair ({left_index}, {right_index})"
                         );
-                        assert_eq!(*left_output, evaluate(left, *input));
-                        assert_eq!(*right_output, evaluate(right, *input));
+                        assert_eq!(left_output, &evaluate(left, input));
+                        assert_eq!(right_output, &evaluate(right, input));
                     }
                     (expected, actual) => panic!(
                         "backend disagreement for pair ({left_index}, {right_index}): exhaustive={expected:?}, SAT={actual:?}"
