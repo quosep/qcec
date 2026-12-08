@@ -176,7 +176,11 @@ fn encode_circuit(
             .iter()
             .map(|control| {
                 let variable = state[control.qubit as usize];
-                if control.value { variable } else { -variable }
+                if control.value {
+                    variable
+                } else {
+                    -variable
+                }
             })
             .collect::<Vec<_>>();
         builder.encode_and(&controls, enable);
@@ -245,14 +249,10 @@ impl Builder {
 
     /// Encode output = selector ? when_true : when_false.
     fn encode_mux(&mut self, selector: i32, when_true: i32, when_false: i32, output: i32) {
-        self.clauses
-            .push(vec![-selector, -when_true, output]);
-        self.clauses
-            .push(vec![-selector, when_true, -output]);
-        self.clauses
-            .push(vec![selector, -when_false, output]);
-        self.clauses
-            .push(vec![selector, when_false, -output]);
+        self.clauses.push(vec![-selector, -when_true, output]);
+        self.clauses.push(vec![-selector, when_true, -output]);
+        self.clauses.push(vec![selector, -when_false, output]);
+        self.clauses.push(vec![selector, when_false, -output]);
     }
 }
 
@@ -273,7 +273,10 @@ mod tests {
 
     fn cx(control: u32, target: u32) -> Operation {
         let mut gate = GateOperation::new(Gate::X, vec![target]);
-        gate.controls.push(quosep_qci::Control { qubit: control, value: true });
+        gate.controls.push(quosep_qci::Control {
+            qubit: control,
+            value: true,
+        });
         Operation::Gate(gate)
     }
 
@@ -313,7 +316,10 @@ mod tests {
 
     #[test]
     fn phase_gates_are_rejected() {
-        let left = circuit(1, vec![Operation::Gate(GateOperation::new(Gate::Z, vec![0]))]);
+        let left = circuit(
+            1,
+            vec![Operation::Gate(GateOperation::new(Gate::Z, vec![0]))],
+        );
         let right = circuit(1, vec![]);
         assert!(matches!(
             encode_equivalence_miter(&left, &right),
@@ -324,10 +330,17 @@ mod tests {
     #[test]
     fn negative_controls_are_encoded_as_negated_literals() {
         let mut gate = GateOperation::new(Gate::X, vec![1]);
-        gate.controls.push(quosep_qci::Control { qubit: 0, value: false });
+        gate.controls.push(quosep_qci::Control {
+            qubit: 0,
+            value: false,
+        });
         let left = circuit(2, vec![Operation::Gate(gate)]);
         let right = circuit(2, vec![]);
         let miter = encode_equivalence_miter(&left, &right).unwrap();
-        assert!(miter.formula.clauses.iter().any(|clause| clause.contains(&-miter.input_variables[0])));
+        assert!(miter
+            .formula
+            .clauses
+            .iter()
+            .any(|clause| clause.contains(&-miter.input_variables[0])));
     }
 }
