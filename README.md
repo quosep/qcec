@@ -33,12 +33,12 @@ assert_eq!(result.status, EquivalenceStatus::Equivalent);
 
 ## Result semantics
 
-- `Equivalent`: every input assignment was checked and outputs matched.
+- `Equivalent`: the selected backend established that all possible inputs produce matching outputs (exhaustive enumeration or SAT/UNSAT proof).
 - `NotEquivalent`: a concrete counterexample input and both outputs are returned.
 - `Inconclusive`: the operation subset, solver, or configured exhaustive limit prevented a decision.
 - `CheckError`: malformed QCI input or incompatible circuit widths prevented a check.
 
-A result is only `Equivalent` after the complete input space has been enumerated.
+The exhaustive backend returns `Equivalent` only after complete enumeration. The SAT backend returns it only after the output-difference miter is proven UNSAT.
 
 ## Development
 
