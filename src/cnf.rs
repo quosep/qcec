@@ -91,6 +91,35 @@ pub fn encode_equivalence_miter(left: &Circuit, right: &Circuit) -> Result<CnfMi
     validate_supported(left)?;
     validate_supported(right)?;
 
+    // Every input and output bit needs a variable, plus a bounded number of
+    // intermediate variables for each supported gate.
+    let input_and_difference_variables = u64::from(left.num_qubits)
+        .checked_mul(2)
+        .ok_or(CnfError::TooManyVariables)?;
+    let gate_variables = left
+        .operations
+        .iter()
+        .chain(&right.operations)
+        .try_fold(0_u64, |total, operation| {
+            let Operation::Gate(gate) = operation else {
+                return Some(total);
+            };
+            let additional = match gate.gate {
+                Gate::I => 0,
+                Gate::X => 2,
+                Gate::Swap => 3,
+                _ => 0,
+            };
+            total.checked_add(additional)
+        })
+        .ok_or(CnfError::TooManyVariables)?;
+    if input_and_difference_variables
+        .checked_add(gate_variables)
+        .is_none_or(|count| count > i32::MAX as u64)
+    {
+        return Err(CnfError::TooManyVariables);
+    }
+
     let mut builder = Builder::default();
     let input_variables = (0..left.num_qubits)
         .map(|_| builder.new_var())
