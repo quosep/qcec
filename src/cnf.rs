@@ -78,10 +78,7 @@ pub fn solve_equivalence_miter(miter: &CnfMiter) -> Result<Option<Vec<bool>>, St
 ///
 /// The formula is satisfiable iff a counterexample input exists. This function
 /// only builds the formula; it does not invoke a SAT solver.
-pub fn encode_equivalence_miter(
-    left: &Circuit,
-    right: &Circuit,
-) -> Result<CnfMiter, CnfError> {
+pub fn encode_equivalence_miter(left: &Circuit, right: &Circuit) -> Result<CnfMiter, CnfError> {
     left.validate()?;
     right.validate()?;
     if left.num_qubits != right.num_qubits {
@@ -141,7 +138,10 @@ fn validate_supported(circuit: &Circuit) -> Result<(), CnfError> {
                 if !matches!(gate.gate, Gate::I | Gate::X | Gate::Swap) {
                     return Err(CnfError::UnsupportedOperation {
                         operation,
-                        reason: format!("gate {:?} is not a reversible permutation gate", gate.gate),
+                        reason: format!(
+                            "gate {:?} is not a reversible permutation gate",
+                            gate.gate
+                        ),
                     });
                 }
             }
