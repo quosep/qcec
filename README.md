@@ -18,7 +18,7 @@ Both backends support:
 
 Parameterized gates, phase gates, general quantum gates, measurement, reset, and dynamic classical control are reported as **inconclusive**. They are never silently dropped.
 
-The SAT encoder is independent of QOpt and models controlled-X and controlled-SWAP using Boolean constraints. It checks equality of all output bits for the same input; it does not model phases or general quantum amplitudes. The exhaustive backend remains useful as a small-instance reference implementation. SAT counterexample reporting currently uses the public `u64` result representation and is limited to 63 qubits.
+The SAT encoder is independent of QOpt and models controlled-X and controlled-SWAP using Boolean constraints. It checks equality of all output bits for the same input; it does not model phases or general quantum amplitudes. SAT counterexamples use `BasisState`, an arbitrary-width bit vector ordered by qubit index (qubit 0 is the least-significant bit). `BasisState::to_u64` is available when the state fits in 64 bits. The exhaustive backend remains useful as a small-instance reference implementation and is bounded by `max_assignments`.
 
 ## Example
 
@@ -39,7 +39,7 @@ assert_eq!(result.status, EquivalenceStatus::Equivalent);
 ## Result semantics
 
 - `Equivalent`: the selected backend established that all possible inputs produce matching outputs (exhaustive enumeration or SAT/UNSAT proof).
-- `NotEquivalent`: a concrete counterexample input and both outputs are returned.
+- `NotEquivalent`: a concrete `BasisState` counterexample input and both outputs are returned.
 - `Inconclusive`: the operation subset, solver, or configured exhaustive limit prevented a decision.
 - `CheckError`: malformed QCI input or incompatible circuit widths prevented a check.
 
