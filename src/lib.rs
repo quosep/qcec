@@ -117,8 +117,8 @@ impl EquivalenceResult {
 /// Compare two circuits using a SAT-based output-difference miter.
 ///
 /// SAT produces a concrete counterexample. UNSAT proves equivalence for the
-/// supported reversible-permutation subset. Unsupported operations are
-/// reported as inconclusive when the CNF variable-index range is exceeded.
+/// supported reversible-permutation subset. Unsupported operations and CNF
+/// formulas exceeding the solver's variable-index range are inconclusive.
 /// Counterexamples use arbitrary-width BasisState values.
 pub fn check_equivalence_sat(
     left: &Circuit,
