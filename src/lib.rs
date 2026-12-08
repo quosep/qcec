@@ -546,10 +546,9 @@ mod tests {
                     2 => operations.push(controlled_x(0, true, 1)),
                     3 => operations.push(controlled_x(1, true, 2)),
                     4 => operations.push(controlled_x(2, false, 0)),
-                    _ => operations.push(Operation::Gate(GateOperation::new(
-                        Gate::Swap,
-                        vec![0, 2],
-                    ))),
+                    _ => {
+                        operations.push(Operation::Gate(GateOperation::new(Gate::Swap, vec![0, 2])))
+                    }
                 }
             }
             circuits.push(circuit(3, operations));
