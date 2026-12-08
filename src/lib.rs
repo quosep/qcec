@@ -535,6 +535,53 @@ mod tests {
     }
 
     #[test]
+    fn sat_backend_matches_exhaustive_for_generated_circuit_sequences() {
+        let mut circuits = Vec::new();
+        for seed in 0_u32..16 {
+            let mut operations = Vec::new();
+            for position in 0_u32..5 {
+                match (seed.wrapping_mul(7) + position.wrapping_mul(5) + seed / 3) % 6 {
+                    0 => operations.push(x(0)),
+                    1 => operations.push(x(2)),
+                    2 => operations.push(controlled_x(0, true, 1)),
+                    3 => operations.push(controlled_x(1, true, 2)),
+                    4 => operations.push(controlled_x(2, false, 0)),
+                    _ => operations.push(Operation::Gate(GateOperation::new(
+                        Gate::Swap,
+                        vec![0, 2],
+                    ))),
+                }
+            }
+            circuits.push(circuit(3, operations));
+        }
+
+        for (left_index, left) in circuits.iter().enumerate() {
+            for (right_index, right) in circuits.iter().enumerate() {
+                let exhaustive = check_equivalence(left, right, CheckConfig::default()).unwrap();
+                let sat = check_equivalence_sat(left, right).unwrap();
+                match (&exhaustive.status, &sat.status) {
+                    (EquivalenceStatus::Equivalent, EquivalenceStatus::Equivalent) => {}
+                    (
+                        EquivalenceStatus::NotEquivalent { .. },
+                        EquivalenceStatus::NotEquivalent {
+                            input,
+                            left_output,
+                            right_output,
+                        },
+                    ) => {
+                        assert_ne!(left_output, right_output);
+                        assert_eq!(*left_output, evaluate(left, *input));
+                        assert_eq!(*right_output, evaluate(right, *input));
+                    }
+                    (expected, actual) => panic!(
+                        "backend disagreement for generated pair ({left_index}, {right_index}): exhaustive={expected:?}, SAT={actual:?}"
+                    ),
+                }
+            }
+        }
+    }
+
+    #[test]
     fn barriers_do_not_change_basis_permutation() {
         let left = circuit(
             2,
