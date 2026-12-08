@@ -55,6 +55,61 @@ impl EquivalenceResult {
     }
 }
 
+/// Compare two circuits using a SAT-based output-difference miter.
+///
+/// SAT produces a concrete counterexample. UNSAT proves equivalence for the
+/// supported reversible-permutation subset. Unsupported operations are
+/// reported as inconclusive. The current result type stores counterexamples
+/// in a `u64`, so circuits wider than 63 qubits are not yet reported here.
+pub fn check_equivalence_sat(
+    left: &Circuit,
+    right: &Circuit,
+) -> Result<EquivalenceResult, CheckError> {
+    if left.num_qubits >= u64::BITS {
+        return Ok(EquivalenceResult::inconclusive(
+            "SAT counterexample reporting currently supports at most 63 qubits",
+        ));
+    }
+
+    let miter = match cnf::encode_equivalence_miter(left, right) {
+        Ok(miter) => miter,
+        Err(cnf::CnfError::InvalidCircuit(error)) => {
+            return Err(CheckError::InvalidCircuit(error));
+        }
+        Err(cnf::CnfError::QubitCountMismatch { left, right }) => {
+            return Err(CheckError::QubitCountMismatch { left, right });
+        }
+        Err(error) => return Ok(EquivalenceResult::inconclusive(error.to_string())),
+    };
+
+    match cnf::solve_equivalence_miter(&miter) {
+        Ok(None) => Ok(EquivalenceResult {
+            status: EquivalenceStatus::Equivalent,
+            checked_assignments: 0,
+        }),
+        Ok(Some(bits)) => {
+            let input = bits.iter().enumerate().fold(0_u64, |state, (index, bit)| {
+                if *bit {
+                    state | (1_u64 << index)
+                } else {
+                    state
+                }
+            });
+            Ok(EquivalenceResult {
+                status: EquivalenceStatus::NotEquivalent {
+                    input,
+                    left_output: evaluate(left, input),
+                    right_output: evaluate(right, input),
+                },
+                checked_assignments: 0,
+            })
+        }
+        Err(error) => Ok(EquivalenceResult::inconclusive(format!(
+            "SAT solver failed: {error}"
+        ))),
+    }
+}
+
 /// Errors that prevent a comparison from being started.
 #[derive(Debug, Error)]
 pub enum CheckError {
