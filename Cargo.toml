@@ -3,9 +3,10 @@ name = "quosep-qcec"
 version = "0.2.0"
 edition = "2021"
 description = "Independent equivalence checking for Quosep quantum circuits"
+repository = "https://github.com/quosep/qcec"
 license = "Apache-2.0"
 
 [dependencies]
-quosep-qci = { git = "https://github.com/quosep/qci", rev = "8a0b728f2c209e9c887195cce596e8c792ca5b8e" }
+quosep-qci = { version = "0.4.0", git = "https://github.com/quosep/qci", rev = "8a0b728f2c209e9c887195cce596e8c792ca5b8e" }
 thiserror = "2"
 varisat = "=0.2.2"
